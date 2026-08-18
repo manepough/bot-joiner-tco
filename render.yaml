@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: alt-joiner-backend
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn main:app
+    envVars:
+      - key: ROBLOX_COOKIE_null_mane1
+        sync: false
+      - key: ROBLOX_COOKIE_null_mane2
+        sync: false
+      - key: ROBLOX_COOKIE_null_mane3
+        sync: false
+      - key: ROBLOX_COOKIE_null_mane4
+        sync: false
+      - key: ROBLOX_COOKIE_null_mane5
+        sync: false
+      - key: ROBLOX_COOKIE_null_mane6
+        sync: false
+      - key: ROBLOX_COOKIE_null_mane7
+        sync: false
+      - key: ROBLOX_COOKIE_null_mane8
+        sync: false
+      - key: ROBLOX_COOKIE_null_mane9
+        sync: false
+      - key: ROBLOX_COOKIE_null_mane10
+        sync: false
