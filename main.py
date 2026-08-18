@@ -42,17 +42,60 @@ def get_user_id(username: str):
 
 
 def get_presence(user_id: int, cookie: str):
+    # Try presence API with cookie auth
     try:
         res = requests.post(
             "https://presence.roblox.com/v1/presence/users",
             json={"userIds": [user_id]},
-            headers={"Cookie": f".ROBLOSECURITY={cookie}", "Content-Type": "application/json"},
+            headers={
+                "Cookie": f".ROBLOSECURITY={cookie}",
+                "Content-Type": "application/json",
+                "User-Agent": "Mozilla/5.0",
+                "Referer": "https://www.roblox.com"
+            },
+            timeout=10
+        )
+        data = res.json()
+        presences = data.get("userPresences", [])
+        if presences and presences[0].get("placeId"):
+            return presences[0]
+    except:
+        pass
+
+    # Fallback: try without cookie (public presence)
+    try:
+        res = requests.post(
+            "https://presence.roblox.com/v1/presence/users",
+            json={"userIds": [user_id]},
+            headers={
+                "Content-Type": "application/json",
+                "User-Agent": "Mozilla/5.0"
+            },
             timeout=10
         )
         presences = res.json().get("userPresences", [])
-        return presences[0] if presences else None
+        if presences:
+            return presences[0]
     except:
-        return None
+        pass
+
+    return None
+
+
+def get_game_instances(place_id: int, cookie: str):
+    """Get active servers for a place to find which one the user is in."""
+    try:
+        res = requests.get(
+            f"https://games.roblox.com/v1/games/{place_id}/servers/Public?sortOrder=Asc&limit=100",
+            headers={
+                "Cookie": f".ROBLOSECURITY={cookie}",
+                "User-Agent": "Mozilla/5.0"
+            },
+            timeout=10
+        )
+        return res.json().get("data", [])
+    except:
+        return []
 
 
 def get_csrf(cookie: str):
@@ -96,18 +139,38 @@ def resolve_and_join(main_username: str, alt: str) -> str:
     cookie = get_cookie(alt)
     if not cookie:
         return f"No cookie set for {alt}."
+
     uid = get_user_id(main_username)
     if not uid:
         return f"Cannot find user {main_username}."
+
     presence = get_presence(uid, cookie)
     if not presence:
-        return "Cannot check presence."
-    if presence.get("userPresenceType") != 2:
-        return f"{main_username} is not in a game."
+        return "Cannot check presence. Make sure the main account is not on private mode."
+
+    presence_type = presence.get("userPresenceType")
+    print(f"[debug] {main_username} presence: {presence}")
+
+    if presence_type == 0:
+        return f"{main_username} is offline."
+    if presence_type == 1:
+        return f"{main_username} is online but not in a game."
+    if presence_type == 3:
+        return f"{main_username} is in Roblox Studio, not a game."
+    if presence_type != 2:
+        return f"{main_username} is not in a game (presence type: {presence_type})."
+
     place_id = presence.get("placeId")
     job_id   = presence.get("gameId")
-    if not place_id or not job_id:
-        return "No game info found."
+
+    print(f"[debug] place_id={place_id} job_id={job_id}")
+
+    if not place_id:
+        return "Could not get place ID. The main account may have presence set to private."
+    if not job_id:
+        # No specific server ID — try joining any server in the place
+        return do_join(place_id, "0", cookie)
+
     return do_join(place_id, job_id, cookie)
 
 
